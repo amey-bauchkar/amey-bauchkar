@@ -2,3 +2,6 @@ preview.html
 .DS_Store
 Thumbs.db
 scratch_*.json
+
+city/dist/
+city/node_modules/

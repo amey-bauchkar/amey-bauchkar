@@ -1,0 +1,44 @@
+name: Build the contribution city
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 2 in the morning in Mumbai
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["city/**", ".github/workflows/city.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: city
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get three.js and ffmpeg
+        run: |
+          npm install --prefix city --no-save --no-package-lock --ignore-scripts three@0.187.0
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Film the city
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node city/build.mjs "$GITHUB_REPOSITORY_OWNER" "$RUNNER_TEMP/dist"
+      - name: Put it on the output branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          git init -q -b output
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "The city, $(date -u +%F)"
+          # one commit, replaced every night, so the repository never grows
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
